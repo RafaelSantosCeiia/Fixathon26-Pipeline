@@ -52,6 +52,22 @@ Returns `404` if the key is unknown, `503` if no model is deployed.
 { "trials": 80, "require_improvement": true, "skip_benchmark": false, "skip_tests": false }
 ```
 
+**Dry run** — for testing orchestration (e.g. an n8n workflow) without
+running the real benchmark for 30+ minutes. Sleeps `dry_run_seconds`, then
+returns a simulated outcome with no side effects:
+
+```json
+{
+  "dry_run": true,
+  "dry_run_outcome": "deployed",       // or "rejected" | "failed"
+  "dry_run_seconds": 15
+}
+```
+
+The simulator populates `status`, `deployed`, `train_report`, `error` and
+`stderr_tail` exactly the same way the real retrain does, so downstream
+branching logic can be validated end-to-end.
+
 Response (HTTP 202):
 ```json
 { "job_id": "a1b2c3d4e5f6", "status": "running" }

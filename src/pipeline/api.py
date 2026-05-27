@@ -67,6 +67,20 @@ class RetrainRequest(BaseModel):
     require_improvement: bool = True
     skip_tests: bool = False
     config: str = DEFAULT_CONFIG
+    dry_run: bool = Field(
+        False,
+        description="Simulate a retrain in ~15s without touching the real "
+                    "pipeline. Use 'deployed'/'rejected'/'failed' to pick the "
+                    "outcome the simulator will return.",
+    )
+    dry_run_outcome: str = Field(
+        "deployed",
+        description="When dry_run=true, the simulated result: "
+                    "deployed | rejected | failed",
+    )
+    dry_run_seconds: int = Field(
+        15, description="When dry_run=true, how long the fake job sleeps."
+    )
 
 
 class RetrainJob(BaseModel):
@@ -121,7 +135,35 @@ def predict(req: PredictRequest) -> PredictResponse:
     )
 
 
+def _run_retrain_dry(job_id: str, req: RetrainRequest) -> None:
+    import time
+    time.sleep(max(1, req.dry_run_seconds))
+    outcome = req.dry_run_outcome.lower()
+    with _jobs_lock:
+        job = _jobs[job_id]
+        job["finished_at"] = datetime.now().isoformat()
+        job["dry_run"] = True
+        if outcome == "failed":
+            job["status"] = "failed"
+            job["error"] = "simulated failure (dry_run_outcome=failed)"
+            job["stderr_tail"] = "Traceback (most recent call last):\n  ...\nValueError: simulated"
+        else:
+            job["status"] = "completed"
+            job["deployed"] = outcome == "deployed"
+            job["train_report"] = {
+                "model_name": "dry_run_simulator",
+                "mae": 1.42 if outcome == "deployed" else 2.71,
+                "rmse": 2.10,
+                "mape": 0.12,
+                "deployed": job["deployed"],
+                "note": "simulated — no real training happened",
+            }
+
+
 def _run_retrain(job_id: str, req: RetrainRequest) -> None:
+    if req.dry_run:
+        _run_retrain_dry(job_id, req)
+        return
     cmd = [
         sys.executable, "-m", "pipeline.cli", "retrain",
         "--trials", str(req.trials),
