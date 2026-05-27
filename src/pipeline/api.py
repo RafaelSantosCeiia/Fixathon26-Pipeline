@@ -3,7 +3,9 @@
 Exposes:
   GET  /health              — liveness probe
   GET  /model               — current deployed model metadata
+  GET  /schedule            — next monthly retrain timestamp (drives UI countdown)
   POST /predict             — synchronous prediction for one op_producao
+  GET  /predict/history     — recent predictions (newest first)
   POST /retrain             — async retrain; returns job_id
   GET  /retrain/{job_id}    — status of a retrain job
   GET  /retrain/log         — tail of retrain_log.jsonl
@@ -14,11 +16,12 @@ long-running sweeps don't hold a connection for 30+ minutes.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +50,39 @@ app.add_middleware(
 
 _jobs: dict[str, dict[str, Any]] = {}
 _jobs_lock = threading.Lock()
+_predict_log_lock = threading.Lock()
+
+# Schedule of the n8n monthly retrain. Configurable via env so it stays in
+# sync with whatever you set in n8n. Default matches the docs/API.md example:
+# 02:00 UTC on the 1st of every month.
+RETRAIN_HOUR_UTC = int(os.environ.get("RETRAIN_HOUR_UTC", "2"))
+RETRAIN_MINUTE_UTC = int(os.environ.get("RETRAIN_MINUTE_UTC", "0"))
+RETRAIN_DAY_OF_MONTH = int(os.environ.get("RETRAIN_DAY_OF_MONTH", "1"))
+RETRAIN_CRON = (
+    f"{RETRAIN_MINUTE_UTC} {RETRAIN_HOUR_UTC} {RETRAIN_DAY_OF_MONTH} * *"
+)
+
+
+def _predict_log_path(cfg: Config) -> Path:
+    return cfg.training_dir / "predict_log.jsonl"
+
+
+def _next_retrain_at(now: datetime | None = None) -> datetime:
+    """Next occurrence of the configured monthly cron, in UTC."""
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    candidate = now.replace(
+        day=min(RETRAIN_DAY_OF_MONTH, 28),
+        hour=RETRAIN_HOUR_UTC,
+        minute=RETRAIN_MINUTE_UTC,
+        second=0,
+        microsecond=0,
+    )
+    if candidate <= now:
+        month = candidate.month + 1
+        year = candidate.year + (month - 1) // 12
+        month = ((month - 1) % 12) + 1
+        candidate = candidate.replace(year=year, month=month)
+    return candidate
 
 
 # ---------- Schemas ----------
@@ -129,7 +165,7 @@ def predict(req: PredictRequest) -> PredictResponse:
 
     total_row = df[df["op_id"] == "TOTAL"].iloc[0]
     rows = df[df["op_id"] != "TOTAL"]
-    return PredictResponse(
+    response = PredictResponse(
         key=req.key,
         predictions=[
             PredictionRow(
@@ -142,6 +178,48 @@ def predict(req: PredictRequest) -> PredictResponse:
         total_sec=float(total_row["predicted_duration_sec"]),
         warnings=warns,
     )
+
+    entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "key": req.key,
+        "total_sec": response.total_sec,
+        "op_count": len(response.predictions),
+        "warnings": response.warnings,
+    }
+    log_path = _predict_log_path(cfg)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with _predict_log_lock:
+        with log_path.open("a") as f:
+            f.write(json.dumps(entry) + "\n")
+
+    return response
+
+
+@app.get("/predict/history")
+def predict_history(limit: int = 50, config: str = DEFAULT_CONFIG) -> list[dict[str, Any]]:
+    """Return the most recent predictions (newest first)."""
+    cfg = Config.load(config)
+    log_path = _predict_log_path(cfg)
+    if not log_path.exists():
+        return []
+    lines = log_path.read_text().strip().splitlines()
+    entries = [json.loads(line) for line in lines if line]
+    entries.reverse()
+    return entries[:limit]
+
+
+@app.get("/schedule")
+def schedule() -> dict[str, Any]:
+    """Next monthly retrain timestamp (UTC) plus the cron expression."""
+    now = datetime.now(timezone.utc)
+    next_run = _next_retrain_at(now)
+    return {
+        "cron": RETRAIN_CRON,
+        "timezone": "UTC",
+        "now_utc": now.isoformat(),
+        "next_run_utc": next_run.isoformat(),
+        "seconds_until_next_run": int((next_run - now).total_seconds()),
+    }
 
 
 def _run_retrain_dry(job_id: str, req: RetrainRequest) -> None:
