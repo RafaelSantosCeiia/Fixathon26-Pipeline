@@ -46,6 +46,25 @@ Response:
 
 Returns `404` if the key is unknown, `503` if no model is deployed.
 
+### `POST /predict/pdf`
+
+`multipart/form-data` upload. Extracts the `op_producao` identifier from the
+PDF text (looks for `OP-YYYY-NNN` patterns on every page) and runs the same
+prediction.
+
+```bash
+curl -X POST http://api/predict/pdf -F "file=@BOM_OP_2026_001.pdf"
+```
+
+Response is the same as `/predict` plus an `extracted` object with the panel
+attributes parsed from the PDF (panel_id, dimensions, material, etc.).
+
+Error codes:
+- `415` — file isn't a `.pdf`.
+- `422` — PDF parsed but no `OP-…` identifier found in any page.
+- `404` — identifier found, but that production order isn't in the features
+  database (ingest the order and run `pipeline run-all` first).
+
 ### `POST /retrain`
 
 ```json

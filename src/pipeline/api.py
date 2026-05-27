@@ -6,6 +6,7 @@ Exposes:
   GET  /schedule            — next monthly retrain timestamp (drives UI countdown)
   POST /schedule            — n8n pushes its current cron here so the UI stays in sync
   POST /predict             — synchronous prediction for one op_producao
+  POST /predict/pdf         — multipart upload; extracts op_producao from PDF
   GET  /predict/history     — recent predictions (newest first)
   POST /retrain             — async retrain; returns job_id
   GET  /retrain/{job_id}    — status of a retrain job
@@ -26,11 +27,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .config import Config
+from .ingest import _extract_panel_attrs
 from .model import load_model, predict_for_key
 
 DEFAULT_CONFIG = "config/panels.yaml"
@@ -160,11 +162,25 @@ def model_info(config: str = DEFAULT_CONFIG) -> dict[str, Any]:
     return json.loads(meta_path.read_text())
 
 
-@app.post("/predict", response_model=PredictResponse)
-def predict(req: PredictRequest) -> PredictResponse:
-    cfg = Config.load(req.config)
+def _predict_and_log(cfg: Config, key: str, prefer: str,
+                     source: str = "key") -> PredictResponse:
+    feats_path = cfg.features_dir / "panel_task_features.parquet"
+    if not feats_path.exists():
+        raise HTTPException(
+            503,
+            "Features parquet missing. Run `pipeline run-all` to build it.",
+        )
+    import pandas as pd
+    feats = pd.read_parquet(feats_path, columns=["op_producao"])
+    if key not in set(feats["op_producao"].astype(str)):
+        raise HTTPException(
+            404,
+            f"Production order '{key}' is not in the features database. "
+            f"Ingest it and run `pipeline run-all` before predicting.",
+        )
+
     try:
-        df, warns = predict_for_key(cfg, req.key, prefer=req.prefer)
+        df, warns = predict_for_key(cfg, key, prefer=prefer)
     except ValueError as e:
         raise HTTPException(404, str(e))
     except FileNotFoundError as e:
@@ -173,7 +189,7 @@ def predict(req: PredictRequest) -> PredictResponse:
     total_row = df[df["op_id"] == "TOTAL"].iloc[0]
     rows = df[df["op_id"] != "TOTAL"]
     response = PredictResponse(
-        key=req.key,
+        key=key,
         predictions=[
             PredictionRow(
                 op_id=str(r.op_id),
@@ -188,7 +204,8 @@ def predict(req: PredictRequest) -> PredictResponse:
 
     entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "key": req.key,
+        "key": key,
+        "source": source,
         "total_sec": response.total_sec,
         "op_count": len(response.predictions),
         "warnings": response.warnings,
@@ -200,6 +217,80 @@ def predict(req: PredictRequest) -> PredictResponse:
             f.write(json.dumps(entry) + "\n")
 
     return response
+
+
+@app.post("/predict", response_model=PredictResponse)
+def predict(req: PredictRequest) -> PredictResponse:
+    cfg = Config.load(req.config)
+    return _predict_and_log(cfg, req.key, req.prefer, source="key")
+
+
+def _extract_op_producao_from_pdf(pdf_bytes: bytes) -> tuple[str, dict]:
+    """Open a PDF, search every page's text for an op_producao identifier.
+
+    Returns (op_producao, attrs_dict). Raises HTTPException(422) if no
+    identifier is found anywhere in the document.
+    """
+    try:
+        import fitz  # PyMuPDF
+    except ImportError as e:  # pragma: no cover
+        raise HTTPException(500, f"PyMuPDF not installed: {e}")
+    try:
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    except Exception as e:
+        raise HTTPException(422, f"Could not open PDF: {e}")
+
+    aggregated: dict = {}
+    for page in doc:
+        text = page.get_text() or ""
+        attrs = _extract_panel_attrs(text)
+        for k, v in attrs.items():
+            aggregated.setdefault(k, v)
+        if "op_producao" in aggregated:
+            break
+    doc.close()
+
+    if "op_producao" not in aggregated:
+        raise HTTPException(
+            422,
+            "No op_producao identifier found in the PDF. "
+            "Expected something like 'OP-2026-001'.",
+        )
+    return aggregated["op_producao"], aggregated
+
+
+class PdfPredictResponse(PredictResponse):
+    extracted: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Panel attributes parsed from the PDF (op_producao, "
+                    "panel_id, dimensions, material, etc.).",
+    )
+
+
+@app.post("/predict/pdf", response_model=PdfPredictResponse)
+async def predict_pdf(
+    file: UploadFile = File(..., description="BOM (or CAD) PDF containing "
+                                             "an op_producao identifier."),
+    prefer: str = "skops",
+    config: str = DEFAULT_CONFIG,
+) -> PdfPredictResponse:
+    """Extract op_producao from an uploaded PDF and predict for it."""
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(415, "File must be a .pdf")
+    pdf_bytes = await file.read()
+    if not pdf_bytes:
+        raise HTTPException(400, "Empty file.")
+
+    key, attrs = _extract_op_producao_from_pdf(pdf_bytes)
+    cfg = Config.load(config)
+    base = _predict_and_log(cfg, key, prefer, source=f"pdf:{file.filename}")
+    return PdfPredictResponse(
+        key=base.key,
+        predictions=base.predictions,
+        total_sec=base.total_sec,
+        warnings=base.warnings,
+        extracted=attrs,
+    )
 
 
 @app.get("/predict/history")
