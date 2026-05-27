@@ -168,7 +168,3 @@ Short list (full notes in [`docs/TECHNOLOGIES.md`](docs/TECHNOLOGIES.md)):
 - **DuckDB**, **pydantic**, **PyYAML**, **rapidfuzz** — config, ad-hoc SQL, fuzzy linkage.
 
 ---
-
-## 8. License
-
-MIT — see [`LICENSE`](LICENSE).
