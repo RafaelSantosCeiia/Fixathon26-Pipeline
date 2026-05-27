@@ -1,0 +1,60 @@
+{
+  "model": "gradient_boosting",
+  "rows": 316,
+  "permutation_top5": [
+    {
+      "feature": "op_id",
+      "importance_mean": 6.956182553443997,
+      "importance_std": 0.788860767006088
+    },
+    {
+      "feature": "op_order",
+      "importance_mean": 5.389225368656241,
+      "importance_std": 0.932453216681896
+    },
+    {
+      "feature": "bom_total_qtd",
+      "importance_mean": 2.4449205348988534,
+      "importance_std": 0.3280664539468623
+    },
+    {
+      "feature": "altura_mm",
+      "importance_mean": 0.6324746186643552,
+      "importance_std": 0.13223360864518258
+    },
+    {
+      "feature": "categoria",
+      "importance_mean": 0.5942787367429426,
+      "importance_std": 0.11556983428266587
+    }
+  ],
+  "shap_top5": [
+    {
+      "feature": "op_order",
+      "mean_abs_shap": 4.477112810195967
+    },
+    {
+      "feature": "op_id",
+      "mean_abs_shap": 4.15564976388283
+    },
+    {
+      "feature": "bom_total_qtd",
+      "mean_abs_shap": 2.206600040070137
+    },
+    {
+      "feature": "categoria",
+      "mean_abs_shap": 0.7169862575010986
+    },
+    {
+      "feature": "altura_mm",
+      "mean_abs_shap": 0.6510922042651608
+    }
+  ],
+  "pdp_features": [
+    "op_id",
+    "op_order",
+    "bom_total_qtd",
+    "altura_mm",
+    "categoria"
+  ]
+}

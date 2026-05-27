@@ -1,0 +1,19 @@
+paths:
+  raw_dir: data/raw
+  features_dir: data/features
+  training_dir: data/training
+
+simulation:
+  random_seed: 42
+  noise_sigma: 0.08
+  # Ops whose duration scales with panel area (placement, cladding, screwing
+  # the cladding to the frame, full cabling). Use op_ids from the PT*
+  # dictionaries.
+  size_sensitive_ops:
+    - op007   # colocar primeira placa
+    - op010   # colocar segunda placa
+    - op012   # aparafusar placas
+    - op017   # cablagem de potência
+    - op018   # cablagem de comando
+    - op028   # colocar célula fotovoltaica
+    - op029   # fixar célula com perfis de aperto

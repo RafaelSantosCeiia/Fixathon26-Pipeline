@@ -1,0 +1,99 @@
+{
+  "ordem_producao": "OP-2026-009",
+  "painel_id": "PID-PT4-900x850",
+  "painel_tipo": "PT4",
+  "categoria": "M",
+  "dimensoes": {
+    "largura_mm": 900,
+    "altura_mm": 850,
+    "espessura_mm": 20
+  },
+  "total_seg": 440,
+  "num_operacoes": 14,
+  "operacoes": [
+    {
+      "op_id": "op001",
+      "duracao_seg": 31,
+      "timestamp_inicio": 0,
+      "timestamp_fim": 31
+    },
+    {
+      "op_id": "op002",
+      "duracao_seg": 40,
+      "timestamp_inicio": 31,
+      "timestamp_fim": 71
+    },
+    {
+      "op_id": "op003",
+      "duracao_seg": 41,
+      "timestamp_inicio": 71,
+      "timestamp_fim": 112
+    },
+    {
+      "op_id": "op004",
+      "duracao_seg": 30,
+      "timestamp_inicio": 112,
+      "timestamp_fim": 142
+    },
+    {
+      "op_id": "op028",
+      "duracao_seg": 39,
+      "timestamp_inicio": 142,
+      "timestamp_fim": 181
+    },
+    {
+      "op_id": "op029",
+      "duracao_seg": 42,
+      "timestamp_inicio": 181,
+      "timestamp_fim": 223
+    },
+    {
+      "op_id": "op030",
+      "duracao_seg": 25,
+      "timestamp_inicio": 223,
+      "timestamp_fim": 248
+    },
+    {
+      "op_id": "op031",
+      "duracao_seg": 41,
+      "timestamp_inicio": 248,
+      "timestamp_fim": 289
+    },
+    {
+      "op_id": "op006",
+      "duracao_seg": 41,
+      "timestamp_inicio": 289,
+      "timestamp_fim": 330
+    },
+    {
+      "op_id": "op020",
+      "duracao_seg": 25,
+      "timestamp_inicio": 330,
+      "timestamp_fim": 355
+    },
+    {
+      "op_id": "op032",
+      "duracao_seg": 41,
+      "timestamp_inicio": 355,
+      "timestamp_fim": 396
+    },
+    {
+      "op_id": "op037",
+      "duracao_seg": 13,
+      "timestamp_inicio": 396,
+      "timestamp_fim": 409
+    },
+    {
+      "op_id": "op038",
+      "duracao_seg": 19,
+      "timestamp_inicio": 409,
+      "timestamp_fim": 428
+    },
+    {
+      "op_id": "op039",
+      "duracao_seg": 12,
+      "timestamp_inicio": 428,
+      "timestamp_fim": 440
+    }
+  ]
+}

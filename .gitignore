@@ -1,0 +1,47 @@
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python bytecode / packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+dist/
+build/
+*.so
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+
+# IDE / editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Claude Code local state
+.claude/
+
+# Project-specific large/regenerable artifacts
+data/training/model/
+data/training/model.previous/
+data/training/benchmark/
+data/raw/.backup_durations/
+data/pipeline.duckdb
+
+# Keep small artifacts (features, analysis plots, schema, retrain log) tracked.
+# Uncomment to fully regenerate everything from raw/:
+# data/features/
+# data/training/training_tasks.parquet

@@ -1,0 +1,105 @@
+{
+  "ordem_producao": "OP-2026-007",
+  "painel_id": "PID-PT2-850x900",
+  "painel_tipo": "PT2",
+  "categoria": "M",
+  "dimensoes": {
+    "largura_mm": 850,
+    "altura_mm": 900,
+    "espessura_mm": 18
+  },
+  "total_seg": 444,
+  "num_operacoes": 15,
+  "operacoes": [
+    {
+      "op_id": "op001",
+      "duracao_seg": 24,
+      "timestamp_inicio": 0,
+      "timestamp_fim": 24
+    },
+    {
+      "op_id": "op002",
+      "duracao_seg": 28,
+      "timestamp_inicio": 24,
+      "timestamp_fim": 52
+    },
+    {
+      "op_id": "op003",
+      "duracao_seg": 32,
+      "timestamp_inicio": 52,
+      "timestamp_fim": 84
+    },
+    {
+      "op_id": "op015",
+      "duracao_seg": 36,
+      "timestamp_inicio": 84,
+      "timestamp_fim": 120
+    },
+    {
+      "op_id": "op016",
+      "duracao_seg": 34,
+      "timestamp_inicio": 120,
+      "timestamp_fim": 154
+    },
+    {
+      "op_id": "op021",
+      "duracao_seg": 36,
+      "timestamp_inicio": 154,
+      "timestamp_fim": 190
+    },
+    {
+      "op_id": "op022",
+      "duracao_seg": 36,
+      "timestamp_inicio": 190,
+      "timestamp_fim": 226
+    },
+    {
+      "op_id": "op017",
+      "duracao_seg": 49,
+      "timestamp_inicio": 226,
+      "timestamp_fim": 275
+    },
+    {
+      "op_id": "op018",
+      "duracao_seg": 43,
+      "timestamp_inicio": 275,
+      "timestamp_fim": 318
+    },
+    {
+      "op_id": "op019",
+      "duracao_seg": 36,
+      "timestamp_inicio": 318,
+      "timestamp_fim": 354
+    },
+    {
+      "op_id": "op008",
+      "duracao_seg": 30,
+      "timestamp_inicio": 354,
+      "timestamp_fim": 384
+    },
+    {
+      "op_id": "op020",
+      "duracao_seg": 19,
+      "timestamp_inicio": 384,
+      "timestamp_fim": 403
+    },
+    {
+      "op_id": "op037",
+      "duracao_seg": 9,
+      "timestamp_inicio": 403,
+      "timestamp_fim": 412
+    },
+    {
+      "op_id": "op038",
+      "duracao_seg": 20,
+      "timestamp_inicio": 412,
+      "timestamp_fim": 432
+    },
+    {
+      "op_id": "op039",
+      "duracao_seg": 12,
+      "timestamp_inicio": 432,
+      "timestamp_fim": 444
+    }
+  ]
+}
