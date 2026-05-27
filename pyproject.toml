@@ -36,6 +36,7 @@ dependencies = [
     "skops>=0.10",
     "fastapi>=0.110",
     "uvicorn[standard]>=0.27",
+    "croniter>=2.0",
 ]
 
 [project.optional-dependencies]

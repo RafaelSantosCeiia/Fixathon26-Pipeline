@@ -39,6 +39,7 @@ data/training/model/
 data/training/model.previous/
 data/training/benchmark/
 data/training/predict_log.jsonl
+data/training/schedule.json
 data/raw/.backup_durations/
 data/pipeline.duckdb
 

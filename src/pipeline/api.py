@@ -4,6 +4,7 @@ Exposes:
   GET  /health              — liveness probe
   GET  /model               — current deployed model metadata
   GET  /schedule            — next monthly retrain timestamp (drives UI countdown)
+  POST /schedule            — n8n pushes its current cron here so the UI stays in sync
   POST /predict             — synchronous prediction for one op_producao
   GET  /predict/history     — recent predictions (newest first)
   POST /retrain             — async retrain; returns job_id
@@ -52,37 +53,43 @@ _jobs: dict[str, dict[str, Any]] = {}
 _jobs_lock = threading.Lock()
 _predict_log_lock = threading.Lock()
 
-# Schedule of the n8n monthly retrain. Configurable via env so it stays in
-# sync with whatever you set in n8n. Default matches the docs/API.md example:
-# 02:00 UTC on the 1st of every month.
-RETRAIN_HOUR_UTC = int(os.environ.get("RETRAIN_HOUR_UTC", "2"))
-RETRAIN_MINUTE_UTC = int(os.environ.get("RETRAIN_MINUTE_UTC", "0"))
-RETRAIN_DAY_OF_MONTH = int(os.environ.get("RETRAIN_DAY_OF_MONTH", "1"))
-RETRAIN_CRON = (
-    f"{RETRAIN_MINUTE_UTC} {RETRAIN_HOUR_UTC} {RETRAIN_DAY_OF_MONTH} * *"
-)
+from croniter import croniter
+
+# Default cron for the n8n monthly retrain. Overridable via env, or — preferred —
+# by n8n itself via POST /schedule, which persists the value to disk.
+DEFAULT_CRON = os.environ.get("RETRAIN_CRON", "0 2 1 * *")
+SCHEDULE_FILE_NAME = "schedule.json"
 
 
 def _predict_log_path(cfg: Config) -> Path:
     return cfg.training_dir / "predict_log.jsonl"
 
 
-def _next_retrain_at(now: datetime | None = None) -> datetime:
-    """Next occurrence of the configured monthly cron, in UTC."""
+def _schedule_path(cfg: Config) -> Path:
+    return cfg.training_dir / SCHEDULE_FILE_NAME
+
+
+def _load_schedule(cfg: Config) -> dict[str, Any]:
+    p = _schedule_path(cfg)
+    if p.exists():
+        try:
+            data = json.loads(p.read_text())
+            if "cron" in data:
+                return data
+        except json.JSONDecodeError:
+            pass
+    return {"cron": DEFAULT_CRON, "source": "default", "updated_at": None}
+
+
+def _save_schedule(cfg: Config, data: dict[str, Any]) -> None:
+    p = _schedule_path(cfg)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, indent=2))
+
+
+def _next_retrain_at(cron_expr: str, now: datetime | None = None) -> datetime:
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    candidate = now.replace(
-        day=min(RETRAIN_DAY_OF_MONTH, 28),
-        hour=RETRAIN_HOUR_UTC,
-        minute=RETRAIN_MINUTE_UTC,
-        second=0,
-        microsecond=0,
-    )
-    if candidate <= now:
-        month = candidate.month + 1
-        year = candidate.year + (month - 1) // 12
-        month = ((month - 1) % 12) + 1
-        candidate = candidate.replace(year=year, month=month)
-    return candidate
+    return croniter(cron_expr, now).get_next(datetime).astimezone(timezone.utc)
 
 
 # ---------- Schemas ----------
@@ -208,18 +215,46 @@ def predict_history(limit: int = 50, config: str = DEFAULT_CONFIG) -> list[dict[
     return entries[:limit]
 
 
+class ScheduleUpdate(BaseModel):
+    cron: str = Field(..., description="Standard 5-field cron expression (UTC).")
+    source: str = Field("n8n", description="Free-form label, e.g. 'n8n', 'manual'.")
+
+
 @app.get("/schedule")
-def schedule() -> dict[str, Any]:
-    """Next monthly retrain timestamp (UTC) plus the cron expression."""
+def schedule(config: str = DEFAULT_CONFIG) -> dict[str, Any]:
+    """Next retrain timestamp (UTC), driven by the last cron pushed to us."""
+    cfg = Config.load(config)
+    data = _load_schedule(cfg)
     now = datetime.now(timezone.utc)
-    next_run = _next_retrain_at(now)
+    next_run = _next_retrain_at(data["cron"], now)
     return {
-        "cron": RETRAIN_CRON,
+        "cron": data["cron"],
+        "source": data.get("source", "default"),
+        "updated_at": data.get("updated_at"),
         "timezone": "UTC",
         "now_utc": now.isoformat(),
         "next_run_utc": next_run.isoformat(),
         "seconds_until_next_run": int((next_run - now).total_seconds()),
     }
+
+
+@app.post("/schedule")
+def update_schedule(req: ScheduleUpdate, config: str = DEFAULT_CONFIG) -> dict[str, Any]:
+    """Push the authoritative cron from n8n. Validates the expression."""
+    try:
+        croniter(req.cron)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(400, f"Invalid cron expression: {e}")
+    cfg = Config.load(config)
+    data = {
+        "cron": req.cron,
+        "source": req.source,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    _save_schedule(cfg, data)
+    now = datetime.now(timezone.utc)
+    next_run = _next_retrain_at(data["cron"], now)
+    return {**data, "next_run_utc": next_run.isoformat()}
 
 
 def _run_retrain_dry(job_id: str, req: RetrainRequest) -> None:

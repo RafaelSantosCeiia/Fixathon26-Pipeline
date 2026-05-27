@@ -15,3 +15,4 @@ joblib>=1.4
 skops>=0.10
 fastapi>=0.110
 uvicorn[standard]>=0.27
+croniter>=2.0
