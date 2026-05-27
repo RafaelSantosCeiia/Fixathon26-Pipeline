@@ -29,9 +29,13 @@ pip install -r requirements.txt
 
 # Sanity tests
 pytest tests/ -v
+
+# (Optional) Run the HTTP API on :8000 — see docs/API.md
+./scripts/api
 ```
 
 The `pipeline` launcher wires `PYTHONPATH=src` and calls `python -m pipeline.cli`.
+The `api` launcher does the same and runs `uvicorn pipeline.api:app`.
 
 ---
 
@@ -62,6 +66,7 @@ PipeLine/
 ├── README.md                 # this file
 ├── TECH_REPORT.md            # design notes
 ├── docs/
+│   ├── API.md                # HTTP API + n8n workflow
 │   ├── TECHNOLOGIES.md       # what every dependency is for
 │   └── TESTING.md            # how tests are organised + last run results
 ├── requirements.txt

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Launch the FastAPI service. Usage: ./scripts/api [host] [port]
+set -e
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+export PYTHONPATH="$ROOT/src:${PYTHONPATH:-}"
+HOST="${1:-0.0.0.0}"
+PORT="${2:-8000}"
+exec python -m uvicorn pipeline.api:app --host "$HOST" --port "$PORT"

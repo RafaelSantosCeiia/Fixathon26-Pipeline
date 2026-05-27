@@ -13,3 +13,5 @@ numpy>=1.26
 scikit-learn>=1.8,<1.9
 joblib>=1.4
 skops>=0.10
+fastapi>=0.110
+uvicorn[standard]>=0.27
