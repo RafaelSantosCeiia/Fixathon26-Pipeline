@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .config import Config
@@ -34,6 +35,14 @@ app = FastAPI(
     title="PipeLine API",
     version="0.2.0",
     description="Panel task duration prediction service.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 _jobs: dict[str, dict[str, Any]] = {}
