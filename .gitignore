@@ -42,6 +42,7 @@ data/training/predict_log.jsonl
 data/training/schedule.json
 data/raw/.backup_durations/
 data/pipeline.duckdb
+data/raw
 
 # Keep small artifacts (features, analysis plots, schema, retrain log) tracked.
 # Uncomment to fully regenerate everything from raw/:
