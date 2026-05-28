@@ -70,6 +70,16 @@ def benchmark_extractors(
     run_benchmark(pdf_paths, provider_list, panel_list, Path(output), console)
 
 
+@app.command("train")
+def train_cmd(
+    trials: int = typer.Option(20, "--trials", help="Optuna trials per booster"),
+    output_dir: str = typer.Option("data/training/model", "--output-dir"),
+):
+    """Train CatBoost/LightGBM/XGBoost + ensemble on training_wide.csv with LOPO CV."""
+    from .train import run
+    run(trials=trials, output_dir=Path(output_dir))
+
+
 @app.command("parse-times")
 def parse_times(
     excels_dir: str = typer.Option(
