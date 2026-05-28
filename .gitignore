@@ -30,6 +30,10 @@ htmlcov/
 *.swp
 *.swo
 *~
+*.bak
+
+# CatBoost training output (regenerable)
+catboost_info/
 
 # Claude Code local state
 .claude/
